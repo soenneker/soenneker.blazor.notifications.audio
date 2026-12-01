@@ -23,9 +23,9 @@
           <PrivateAssets>all</PrivateAssets>
           <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
-        <PackageReference Include="Soenneker.Quark.Suite" Version="11.0.1804" />
+        <PackageReference Include="Soenneker.Quark.Suite" Version="11.0.1806" />
         <PackageReference Include="Soenneker.Serilog.Sinks.Browser.Blazor" Version="11.0.460" />
-        <PackageReference Include="Soenneker.Utils.AutoBogus" Version="11.0.1016" />
+        <PackageReference Include="Soenneker.Utils.AutoBogus" Version="11.0.1018" />
     </ItemGroup>
 
     <ItemGroup>
