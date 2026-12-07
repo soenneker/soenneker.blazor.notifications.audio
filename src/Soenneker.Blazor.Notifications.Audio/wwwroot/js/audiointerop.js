@@ -29,6 +29,27 @@ function validateTones(tones) {
         return result;
     });
 }
+const crossTabHistory = "Soenneker.Blazor.Notifications.Audio:recent-events:v1";
+
+function recentEvents() {
+    return JSON.parse(globalThis.localStorage.getItem(crossTabHistory) ?? "[]");
+}
+
+// The callback is synchronous. No tab holds the lock while waiting for audio permission or a download.
+function startOnceAcrossTabs(key, start) {
+    return globalThis.navigator.locks.request(crossTabHistory, () => {
+        const recent = recentEvents();
+        if (recent.includes(key)) return;
+        globalThis.localStorage.setItem(crossTabHistory, JSON.stringify([...recent.slice(-127), key]));
+        try {
+            start();
+        } catch (error) {
+            globalThis.localStorage.setItem(crossTabHistory, JSON.stringify(recent));
+            throw error;
+        }
+    });
+}
+
 function options(value) {
     const o = value ?? {};
     if (o.key != null) text(o.key, "key");
@@ -39,6 +60,7 @@ function options(value) {
         loopEnd: o.loopEnd == null ? null : number(o.loopEnd, 0, Number.MAX_VALUE, "loopEnd"),
         offset: number(o.offset ?? 0, 0, Number.MAX_VALUE, "offset"),
         delay: number(o.delay ?? 0, 0, 3600, "delay"), fadeIn: number(o.fadeIn ?? 0, 0, 30, "fadeIn"),
+        crossTabKey: o.crossTabKey == null ? null : text(o.crossTabKey, "crossTabKey"),
         key: o.key ?? null, replaceExisting: !!o.replaceExisting
     };
 }
@@ -217,25 +239,36 @@ export class AudioEngine {
         const marker = {};
         this.pending.set(id, marker);
         try {
+            if (o.crossTabKey !== null) {
+                if (!globalThis.navigator?.locks || !globalThis.localStorage)
+                    throw new Error("Cross-tab playback requires Web Locks and local storage.");
+            }
             await this.ready();
             if (this.pending.get(id) !== marker) throw new Error("Audio playback was canceled.");
             const buffer = await this.buffer(kind, value);
-            this.check();
-            if (this.pending.get(id) !== marker) throw new Error("Audio playback was canceled.");
-            o.loopEnd ??= buffer.duration;
-            if (o.offset >= buffer.duration || o.loopStart >= o.loopEnd || o.loopEnd > buffer.duration)
-                throw new RangeError("Offset and loop bounds must be inside the sound; loop start must precede loop end.");
-            if (o.replaceExisting && o.key)
-                for (const [otherId, other] of this.active) if (other.options.key === o.key) this.stop(otherId);
-            if (this.active.size >= this.maxConcurrent) throw new Error("Maximum concurrent audio playbacks reached.");
-            const gain = this.context.createGain(), pan = this.context.createStereoPanner();
-            gain.connect(pan); pan.connect(this.master); pan.pan.value = o.pan;
-            let resolve;
-            const ended = new Promise(done => { resolve = done; });
-            const p = { id, buffer, options: o, gain, pan, offset: o.offset, source: null, paused: false, stopping: false, ended, resolve };
-            this.active.set(id, p);
-            try { this.start(p, o.delay); } catch (error) { this.finish(p); throw error; }
+            const startPlayback = () => {
+                this.check();
+                if (this.pending.get(id) !== marker) throw new Error("Audio playback was canceled.");
+                this.playBuffer(id, buffer, o);
+            };
+            if (o.crossTabKey === null) startPlayback();
+            else await startOnceAcrossTabs(o.crossTabKey, startPlayback);
         } finally { if (this.pending.get(id) === marker) this.pending.delete(id); }
+    }
+    playBuffer(id, buffer, o) {
+        o.loopEnd ??= buffer.duration;
+        if (o.offset >= buffer.duration || o.loopStart >= o.loopEnd || o.loopEnd > buffer.duration)
+            throw new RangeError("Offset and loop bounds must be inside the sound; loop start must precede loop end.");
+        if (o.replaceExisting && o.key)
+            for (const [otherId, other] of this.active) if (other.options.key === o.key) this.stop(otherId);
+        if (this.active.size >= this.maxConcurrent) throw new Error("Maximum concurrent audio playbacks reached.");
+        const gain = this.context.createGain(), pan = this.context.createStereoPanner();
+        gain.connect(pan); pan.connect(this.master); pan.pan.value = o.pan;
+        let resolve;
+        const ended = new Promise(done => { resolve = done; });
+        const p = { id, buffer, options: o, gain, pan, offset: o.offset, source: null, paused: false, stopping: false, ended, resolve };
+        this.active.set(id, p);
+        try { this.start(p, o.delay); } catch (error) { this.finish(p); throw error; }
     }
     start(p, delay = 0) {
         const now = this.context.currentTime;

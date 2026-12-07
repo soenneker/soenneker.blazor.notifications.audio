@@ -30,6 +30,34 @@ globalThis.document = { baseURI: 'https://example.test/app/' };
 
 async function withEngine(action) { const e = new AudioEngine(presets); try { await action(e); } finally { await e.dispose(); } }
 
+test('cross-tab event keys suppress simultaneous and delayed duplicates and allow retries', async t => {
+    const storage = new Map();
+    let queue = Promise.resolve();
+    t.mock.method(navigator.locks, 'request', (_name, callback) => {
+        const result = queue.then(callback);
+        queue = result.catch(() => {});
+        return result;
+    });
+    t.mock.getter(globalThis, 'localStorage', () => ({
+        getItem: key => storage.get(key) ?? null,
+        setItem: (key, value) => storage.set(key, value)
+    }));
+    await withEngine(first => withEngine(async second => {
+        const settings = { crossTabKey: 'message-1' };
+        await Promise.all([first.play('a', 'preset', 0, settings), second.play('b', 'preset', 0, settings)]);
+        assert.equal(first.active.size + second.active.size, 1);
+        first.stopAll();
+        second.stopAll();
+        await second.play('late', 'preset', 0, settings);
+        assert.equal(second.getState('late'), null);
+
+        const next = { crossTabKey: 'message-2' };
+        await assert.rejects(first.play('invalid', 'preset', 0, { ...next, offset: 999 }), /Offset/);
+        await second.play('retry', 'preset', 0, next);
+        assert.ok(second.getState('retry'));
+    }));
+});
+
 test('all thirteen presets synthesize finite, non-silent, peak-limited distinct buffers', () => withEngine(async e => {
     const fingerprints = new Set();
     for (let i = 0; i < 13; i++) {

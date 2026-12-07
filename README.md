@@ -159,6 +159,14 @@ await Audio.ConfigureLimits(new AudioResourceLimits
 });
 ```
 
+To play an event once across tabs in the same browser profile and origin, pass the same event key in every tab:
+
+```csharp
+await audio.Play(NotificationSound.Message, new AudioPlaybackOptions { CrossTabKey = $"sms:{organizationId}:{messageId}" });
+```
+
+All play methods accept `CrossTabKey`. The first tab that successfully starts or schedules playback owns the sound. Other tabs receive a local playback ID with no active state. Failed starts leave the key available for retry. The browser remembers the last 128 distinct event keys in local storage, including after a reload. Use opaque IDs and include the user or tenant when events should be independent. Omitting the option keeps playback local to each tab. Cross-tab playback requires Web Locks (a secure context) and writable local storage.
+
 Limits reject new work instead of silently evicting active playbacks. Paused, looping and scheduled sounds consume playback slots. At most 128 starts can be pending. Cache limits exclude buffers retained by active playback and built-in presets. Setting `MaxCachedSounds` or `MaxCacheBytes` to zero disables retention; this also disables load deduplication for evicted entries. Changes to limits affect future loads; browser decoding cannot be interrupted once started. Decoded duration is checked after decoding.
 
 Cancellation during playback startup removes that pending/active playback. Canceling a preload or completion wait cancels the .NET wait; a shared download or existing playback can continue. Canceling a control does not roll back a change already applied in JavaScript. Use `Stop` or `StopAll` for explicit playback cancellation. Download timeouts, format/network errors, invalid parameters and capacity failures are surfaced as exceptions rather than silently suppressed.

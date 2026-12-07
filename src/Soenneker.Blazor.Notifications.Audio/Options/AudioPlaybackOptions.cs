@@ -21,6 +21,10 @@ public sealed class AudioPlaybackOptions
     public double Delay { get; set; }
     /// <summary>Fade-in duration in audio-clock seconds (0 to 30), also applied on resume and seek.</summary>
     public double FadeIn { get; set; }
+    /// <summary>Optional event identifier shared by same-origin tabs. Only one tab starts playback for each
+    /// of the 128 most recently started event keys. Use a distinct key per notification. Requires Web Locks
+    /// and local storage. A suppressed play returns a local ID with no active playback.</summary>
+    public string? CrossTabKey { get; set; }
     /// <summary>Optional grouping key for replacing an earlier notification, such as an incoming-call sound.</summary>
     public string? Key { get; set; }
     /// <summary>Stops existing playbacks with the same nonempty key when this sound is ready to start.</summary>
