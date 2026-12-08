@@ -45,8 +45,8 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="Soenneker.Gen.EnumValues" Version="11.0.71" />
+        <PackageReference Include="Soenneker.Gen.EnumValues" Version="11.0.72" />
         <PackageReference Include="Soenneker.Asyncs.Initializers" Version="11.0.153" />
-        <PackageReference Include="Soenneker.Blazor.Utils.ModuleImport" Version="11.0.1959" />
+        <PackageReference Include="Soenneker.Blazor.Utils.ModuleImport" Version="11.0.1960" />
     </ItemGroup>
 </Project>
