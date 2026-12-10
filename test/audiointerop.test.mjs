@@ -33,15 +33,23 @@ async function withEngine(action) { const e = new AudioEngine(presets); try { aw
 test('cross-tab event keys suppress simultaneous and delayed duplicates and allow retries', async t => {
     const storage = new Map();
     let queue = Promise.resolve();
+    const storageDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    t.after(() => {
+        if (storageDescriptor) Object.defineProperty(globalThis, 'localStorage', storageDescriptor);
+        else delete globalThis.localStorage;
+    });
     t.mock.method(navigator.locks, 'request', (_name, callback) => {
         const result = queue.then(callback);
         queue = result.catch(() => {});
         return result;
     });
-    t.mock.getter(globalThis, 'localStorage', () => ({
-        getItem: key => storage.get(key) ?? null,
-        setItem: (key, value) => storage.set(key, value)
-    }));
+    Object.defineProperty(globalThis, 'localStorage', {
+        configurable: true,
+        value: {
+            getItem: key => storage.get(key) ?? null,
+            setItem: (key, value) => storage.set(key, value)
+        }
+    });
     await withEngine(first => withEngine(async second => {
         const settings = { crossTabKey: 'message-1' };
         await Promise.all([first.play('a', 'preset', 0, settings), second.play('b', 'preset', 0, settings)]);
