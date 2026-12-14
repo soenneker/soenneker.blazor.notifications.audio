@@ -129,7 +129,8 @@ export class AudioEngine {
     synthesize(input) {
         const tones = validateTones(input);
         const rate = this.context.sampleRate;
-        const duration = Math.max(...tones.map(t => t.start + t.duration));
+        let duration = 0;
+        for (const tone of tones) duration = Math.max(duration, tone.start + tone.duration);
         const buffer = this.context.createBuffer(1, Math.ceil(duration * rate), rate);
         const samples = buffer.getChannelData(0);
         for (const t of tones) {
@@ -138,15 +139,23 @@ export class AudioEngine {
             const start = Math.round(t.start * rate), length = Math.round(t.duration * rate);
             // Limit harmonics to Nyquist to avoid harsh aliases on square/triangle/sawtooth tones.
             const harmonics = Math.min(64, Math.floor((rate / 2 - 1) / Math.max(t.frequency, t.endFrequency ?? t.frequency)));
-            for (let i = 0; i < length && start + i < samples.length; i++) {
+            const count = Math.min(length, samples.length - start);
+            const sweep = (t.endFrequency ?? t.frequency) - t.frequency;
+            for (let i = 0; i < count; i++) {
                 const time = i / rate;
-                const phase = 2 * Math.PI * (t.frequency * time + ((t.endFrequency ?? t.frequency) - t.frequency) * time * time / (2 * t.duration));
+                const phase = 2 * Math.PI * (t.frequency * time + sweep * time * time / (2 * t.duration));
                 let wave = 0;
-                if (t.waveform === 0) wave = Math.sin(phase);
-                else for (let h = 1; h <= harmonics; h++) {
-                    if (t.waveform === 1 && h % 2) wave += 8 / (Math.PI ** 2) * (-1) ** ((h - 1) / 2) * Math.sin(h * phase) / (h * h);
-                    if (t.waveform === 2 && h % 2) wave += 4 / Math.PI * Math.sin(h * phase) / h;
-                    if (t.waveform === 3) wave += 2 / Math.PI * (-1) ** (h + 1) * Math.sin(h * phase) / h;
+                if (t.waveform === 0) {
+                    wave = Math.sin(phase);
+                } else if (t.waveform === 1) {
+                    for (let h = 1; h <= harmonics; h += 2)
+                        wave += ((h & 2) ? -8 : 8) / (Math.PI ** 2) * Math.sin(h * phase) / (h * h);
+                } else if (t.waveform === 2) {
+                    for (let h = 1; h <= harmonics; h += 2)
+                        wave += 4 / Math.PI * Math.sin(h * phase) / h;
+                } else {
+                    for (let h = 1; h <= harmonics; h++)
+                        wave += ((h & 1) ? 2 : -2) / Math.PI * Math.sin(h * phase) / h;
                 }
                 const attack = t.attack === 0 ? 1 : Math.min(1, time / t.attack);
                 const release = t.release === 0 ? 1 : Math.min(1, (t.duration - time) / t.release);
@@ -154,7 +163,7 @@ export class AudioEngine {
             }
         }
         let peak = 1;
-        for (const sample of samples) peak = Math.max(peak, Math.abs(sample));
+        for (let i = 0; i < samples.length; i++) peak = Math.max(peak, Math.abs(samples[i]));
         if (peak > 1) for (let i = 0; i < samples.length; i++) samples[i] /= peak;
         return buffer;
     }
