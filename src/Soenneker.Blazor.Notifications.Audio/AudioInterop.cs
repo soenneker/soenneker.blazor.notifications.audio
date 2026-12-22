@@ -135,7 +135,7 @@ public sealed class AudioInterop : IAudioInterop
         Invoke("stopAll", cancellationToken, fadeOut == 0 ? _noFade : fadeOut);
 
     public ValueTask<bool> SetVolume(string id, double volume, double ramp = 0, CancellationToken cancellationToken = default) =>
-        Invoke<bool>("setVolume", cancellationToken, id, volume, ramp);
+        Invoke<bool>("setVolume", cancellationToken, id, volume, BitConverter.DoubleToInt64Bits(ramp) == 0 ? _noFade : ramp);
 
     public ValueTask<bool> SetPan(string id, double pan, CancellationToken cancellationToken = default) =>
         Invoke<bool>("setPan", cancellationToken, id, pan);
