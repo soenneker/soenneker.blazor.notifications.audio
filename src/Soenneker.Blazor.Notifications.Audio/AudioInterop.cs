@@ -15,11 +15,6 @@ namespace Soenneker.Blazor.Notifications.Audio;
 
 public sealed class AudioInterop : IAudioInterop
 {
-    private static readonly object _muted = true;
-    private static readonly object _unmuted = false;
-    private static readonly object _noFade = 0d;
-    private static readonly object _ding = NotificationSound.Ding.Value;
-
     private const string ModulePath = "./_content/Soenneker.Blazor.Notifications.Audio/js/audiointerop.js";
     private readonly IModuleImportUtil _modules;
     private readonly AsyncInitializer _initializer;
@@ -93,7 +88,7 @@ public sealed class AudioInterop : IAudioInterop
         Invoke<bool>("unlock", cancellationToken);
 
     public ValueTask<string> Play(NotificationSound? sound = null, AudioPlaybackOptions? options = null, CancellationToken cancellationToken = default) =>
-        Start("preset", sound is null || ReferenceEquals(sound, NotificationSound.Ding) ? _ding : sound.Value, options, cancellationToken);
+        Start("preset", (sound ?? NotificationSound.Ding).Value, options, cancellationToken);
 
     public ValueTask<string> PlayUrl(string url, AudioPlaybackOptions? options = null, CancellationToken cancellationToken = default) =>
         Start("url", url, options, cancellationToken);
@@ -129,13 +124,13 @@ public sealed class AudioInterop : IAudioInterop
         Invoke<bool>("seek", cancellationToken, id, position);
 
     public ValueTask<bool> Stop(string id, double fadeOut = 0, CancellationToken cancellationToken = default) =>
-        Invoke<bool>("stop", cancellationToken, id, fadeOut == 0 ? _noFade : fadeOut);
+        Invoke<bool>("stop", cancellationToken, id, fadeOut);
 
     public ValueTask StopAll(double fadeOut = 0, CancellationToken cancellationToken = default) =>
-        Invoke("stopAll", cancellationToken, fadeOut == 0 ? _noFade : fadeOut);
+        Invoke("stopAll", cancellationToken, fadeOut);
 
     public ValueTask<bool> SetVolume(string id, double volume, double ramp = 0, CancellationToken cancellationToken = default) =>
-        Invoke<bool>("setVolume", cancellationToken, id, volume, BitConverter.DoubleToInt64Bits(ramp) == 0 ? _noFade : ramp);
+        Invoke<bool>("setVolume", cancellationToken, id, volume, ramp);
 
     public ValueTask<bool> SetPan(string id, double pan, CancellationToken cancellationToken = default) =>
         Invoke<bool>("setPan", cancellationToken, id, pan);
@@ -147,7 +142,7 @@ public sealed class AudioInterop : IAudioInterop
         Invoke("setMasterVolume", cancellationToken, volume);
 
     public ValueTask SetMuted(bool muted, CancellationToken cancellationToken = default) =>
-        Invoke("setMuted", cancellationToken, muted ? _muted : _unmuted);
+        Invoke("setMuted", cancellationToken, muted);
 
     public ValueTask SetMaxConcurrent(int count, CancellationToken cancellationToken = default) =>
         Invoke("setMaxConcurrent", cancellationToken, count);
